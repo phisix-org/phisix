@@ -2,23 +2,23 @@ queue_rules:
   # Queue for ready-to-merge PRs from maintainer
   - name: ready-to-merge
     queue_conditions:
-      - status-success=verify
+      - check-success=verify
       - author~=^edgedalmacio$
       - label=ready-to-merge
     merge_conditions:
-      - status-success=verify
+      - check-success=verify
       - base=master
     merge_method: rebase
 
   # Queue for weekend merges from maintainer  
   - name: merge-on-weekend
     queue_conditions:
-      - status-success=verify
+      - check-success=verify
       - author~=^edgedalmacio$
       - label=merge-on-weekend
       - schedule=Fri-Sun 14:45-23:59[Asia/Manila]
     merge_conditions:
-      - status-success=verify
+      - check-success=verify
       - base=master
     merge_method: rebase
 
@@ -26,9 +26,9 @@ queue_rules:
   - name: dependabot
     queue_conditions:
       - author~=^dependabot(|-preview)\[bot\]$
-      - status-success=verify
+      - check-success=verify
     merge_conditions:
-      - status-success=verify
+      - check-success=verify
       - base=master
     merge_method: rebase
 
@@ -40,17 +40,17 @@ pull_request_rules:
           # Dependabot PRs that pass verification
           - and:
               - author~=^dependabot(|-preview)\[bot\]$
-              - status-success=verify
+              - check-success=verify
           # Maintainer PRs with ready-to-merge label
           - and:
               - author~=^edgedalmacio$
               - label=ready-to-merge
-              - status-success=verify
+              - check-success=verify
           # Maintainer PRs with weekend merge label (during weekend hours)
           - and:
               - author~=^edgedalmacio$
               - label=merge-on-weekend
-              - status-success=verify
+              - check-success=verify
               - schedule=Fri-Sun 14:45-23:59[Asia/Manila]
     actions:
       queue:
