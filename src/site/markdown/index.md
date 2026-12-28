@@ -3,7 +3,6 @@ phisix
 [![Java CI with Maven](https://github.com/phisix-org/phisix/actions/workflows/maven.yml/badge.svg)](https://github.com/phisix-org/phisix/actions/workflows/maven.yml)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/b523693e36944745bd3e2072d380a272)](https://app.codacy.com/gh/phisix-org/phisix/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![Codacy Badge](https://app.codacy.com/project/badge/Coverage/b523693e36944745bd3e2072d380a272)](https://app.codacy.com/gh/phisix-org/phisix/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
-[![Mergify Status](https://img.shields.io/endpoint.svg?url=https://api.mergify.com/v1/badges/phisix-org/phisix)](https://mergify.com)
 
 Simple PSEi (formerly known as PHISIX) RESTful API hosted on Google AppEngine
 
