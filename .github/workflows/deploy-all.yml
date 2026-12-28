@@ -7,6 +7,12 @@ on:
   push:
     branches: [ "master" ]
 
+# App Engine rejects a deploy while another is in progress for the same version.
+# Run one at a time; if several are waiting, GitHub keeps only the newest.
+concurrency:
+  group: deploy-all
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
