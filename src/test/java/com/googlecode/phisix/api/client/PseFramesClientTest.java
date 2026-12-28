@@ -17,6 +17,10 @@ package com.googlecode.phisix.api.client;
 
 import static org.junit.Assert.*;
 
+import java.util.Calendar;
+import java.util.TimeZone;
+
+import org.jsoup.Jsoup;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -25,7 +29,7 @@ import com.googlecode.phisix.api.model.Stocks;
 
 public class PseFramesClientTest {
 
-	private PseClient pseClient;
+	private PseFramesClient pseClient;
 
 	@Before
 	public void setUp() {
@@ -36,8 +40,44 @@ public class PseFramesClientTest {
 	public void getSecuritiesAndIndicesForPublic() {
 		Stocks actual = pseClient.getSecuritiesAndIndicesForPublic();
 		assertNotNull(actual);
+		assertNotNull("PSE page no longer shows a readable trading date", actual.getAsOf());
 		for (Stock stock : actual.getStocks()) {
 			System.out.println(stock);
 		}
+	}
+
+	@Test
+	public void parseUsesTradingDateFromPage() {
+		Stocks actual = parse("As of December 23, 2025 | 03:00:00 PM");
+
+		assertEquals(1, actual.getStocks().size());
+		assertEquals("BDO", actual.getStocks().get(0).getSymbol());
+		Calendar expected = Calendar.getInstance(TimeZone.getTimeZone("Asia/Manila"));
+		expected.clear();
+		expected.set(2025, Calendar.DECEMBER, 23);
+		assertEquals(expected.getTimeInMillis(), actual.getAsOf().getTimeInMillis());
+	}
+
+	@Test
+	public void parseHandlesExtraSpacesAndSingleDigitDay() {
+		Calendar actual = parse(" As of  January 5, 2026 (updated-end-of-day)").getAsOf();
+
+		assertEquals(2026, actual.get(Calendar.YEAR));
+		assertEquals(Calendar.JANUARY, actual.get(Calendar.MONTH));
+		assertEquals(5, actual.get(Calendar.DAY_OF_MONTH));
+	}
+
+	@Test
+	public void parseLeavesDateEmptyWhenMissingOrInvalid() {
+		assertNull(parse("").getAsOf());
+		assertNull(parse("As of Foo 23, 2025").getAsOf());
+	}
+
+	private Stocks parse(String asOf) {
+		String json = "[{'StockName':'BDO Unibank, Inc.','StockSymbol':'BDO','Volume':10,'Price':'121.50','PercentChange':'0.05'}]"
+				.replace("'", "&quot;");
+		return pseClient.parse(Jsoup.parse("<input id=\"JsonId\" value=\"" + json + "\">"
+				+ "<div id=\"market-status\">Market Closed</div>"
+				+ "<div class=\"date-col\">" + asOf + "</div>"));
 	}
 }

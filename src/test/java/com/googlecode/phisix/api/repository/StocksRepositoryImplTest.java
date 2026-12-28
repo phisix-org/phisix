@@ -32,6 +32,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 import com.google.appengine.api.datastore.DatastoreService;
 import com.google.appengine.api.datastore.DatastoreServiceFactory;
 import com.google.appengine.api.datastore.KeyFactory;
+import com.google.appengine.api.datastore.Query;
 import com.google.appengine.tools.development.testing.LocalDatastoreServiceTestConfig;
 import com.google.appengine.tools.development.testing.LocalMemcacheServiceTestConfig;
 import com.google.appengine.tools.development.testing.LocalServiceTestHelper;
@@ -182,6 +183,22 @@ public class StocksRepositoryImplTest {
 		datastore.get(KeyFactory.createKey("Stock", "COL"));
 		datastore.get(KeyFactory.createKey("Stock", "TEL"));
 		datastore.get(KeyFactory.createKey("Stock", "SMPH"));
+	}
+
+	@Test
+	public void saveSkipsUnknownTradingDate() {
+		Stock bdo = new Stock();
+		bdo.setSymbol("BDO");
+		bdo.setName("Banco de Oro");
+		Price price = new Price();
+		price.setAmount(new BigDecimal("76.50"));
+		bdo.setPrice(price);
+		Stocks stocks = new Stocks();
+		stocks.getStocks().add(bdo);
+
+		stocksRepository.save(stocks);
+
+		assertNull(datastore.prepare(new Query("Stock").setKeysOnly()).asSingleEntity());
 	}
 
 }
