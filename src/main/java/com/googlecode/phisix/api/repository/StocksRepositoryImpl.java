@@ -29,6 +29,8 @@ import jakarta.ws.rs.client.Client;
 import org.jboss.resteasy.client.jaxrs.ResteasyClientBuilder;
 import org.jboss.resteasy.client.jaxrs.ResteasyWebTarget;
 import org.jboss.resteasy.client.jaxrs.engines.URLConnectionEngine;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.google.appengine.api.datastore.DatastoreService;
 import com.google.appengine.api.datastore.DatastoreServiceFactory;
@@ -56,6 +58,7 @@ import com.googlecode.phisix.api.model.Stocks;
  */
 public class StocksRepositoryImpl implements StocksRepository {
 
+	private static final Logger LOGGER = LoggerFactory.getLogger(StocksRepositoryImpl.class);
 	private final PseClient pseClient;
 	private final PhisixClient phisixClient;
 	private final Pattern pattern = Pattern.compile("\"listedCompany_companyId\":\"(\\d+)\".*\"securityId\":\"(\\d+)\"");
@@ -152,6 +155,10 @@ public class StocksRepositoryImpl implements StocksRepository {
 	
 	@Override
 	public void save(Stocks stocks) {
+		if (stocks.getAsOf() == null) {
+			LOGGER.error("Not archiving {} stocks: trading date is unknown", stocks.getStocks().size());
+			return;
+		}
 		Calendar tradingDate = retrieveTradingDate(stocks);
 		for (Stock stock : stocks.getStocks()) {
 			Transaction txn = datastore.beginTransaction(TransactionOptions.Builder.withXG(true));

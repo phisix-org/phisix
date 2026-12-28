@@ -18,6 +18,15 @@ package com.googlecode.phisix.api.client;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -35,6 +44,9 @@ import com.googlecode.phisix.api.parser.Parser;
 public class PseFramesClient implements PseClient {
 
 	private final static Logger LOGGER = LoggerFactory.getLogger(PseFramesClient.class);
+	private static final ZoneId ASIA_MANILA = ZoneId.of("Asia/Manila");
+	private static final Pattern AS_OF_PATTERN = Pattern.compile("As of (\\p{Alpha}+ \\d{1,2}, \\d{4})");
+	private static final DateTimeFormatter AS_OF_FORMAT = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH);
 	private final Parser<Reader,Stocks> parser;
 	
 	public PseFramesClient() {
@@ -45,16 +57,44 @@ public class PseFramesClient implements PseClient {
 	public Stocks getSecuritiesAndIndicesForPublic() {
 		try {
 			Document doc = Jsoup.connect("https://frames.pse.com.ph").get();
-			Elements newsHeadlines = doc.select("#JsonId");
-			if (!newsHeadlines.isEmpty()) {
-				String value = newsHeadlines.get(0).attr("value");
-				return parser.parse(new StringReader(value));
-			}
+			return parse(doc);
 		} catch (IOException e) {
 			if (LOGGER.isErrorEnabled()) {
 				LOGGER.error(e.getMessage(), e);
 			}
 		}
+		return null;
+	}
+
+	Stocks parse(Document doc) {
+		Elements newsHeadlines = doc.select("#JsonId");
+		if (newsHeadlines.isEmpty()) {
+			return null;
+		}
+		Stocks stocks = parser.parse(new StringReader(newsHeadlines.get(0).attr("value")));
+		stocks.setAsOf(parseAsOf(doc));
+		return stocks;
+	}
+
+	/**
+	 * Reads the trading date shown next to the market status. On weekends and
+	 * holidays this is the last trading day, not today.
+	 * 
+	 * @return midnight in Manila of the trading date, or null if it can't be read
+	 */
+	private Calendar parseAsOf(Document doc) {
+		String text = doc.select("#market-status + .date-col").text();
+		Matcher matcher = AS_OF_PATTERN.matcher(text);
+		if (matcher.find()) {
+			try {
+				LocalDate date = LocalDate.parse(matcher.group(1), AS_OF_FORMAT);
+				return GregorianCalendar.from(date.atStartOfDay(ASIA_MANILA));
+			} catch (DateTimeParseException e) {
+				LOGGER.error("Invalid trading date: {}", text, e);
+				return null;
+			}
+		}
+		LOGGER.error("Trading date not found: {}", text);
 		return null;
 	}
 
