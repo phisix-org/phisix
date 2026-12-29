@@ -16,19 +16,41 @@
 package com.googlecode.phisix.api.ext;
 
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.ext.Provider;
+
+import com.google.gson.JsonObject;
 
 /**
- * Returns {@link Response} of {@link WebApplicationException}
+ * Keeps the status of a {@link WebApplicationException}, such as 404. Without
+ * this, {@link GeneralExceptionMapper} turns it into a 500, and App Engine
+ * restarts an instance that returns too many of those in a row.
  * 
  * @author Edge Dalmacio
  */
+@Provider
 public class WebApplicationExceptionMapper implements ExceptionMapper<WebApplicationException> {
 
 	@Override
 	public Response toResponse(WebApplicationException exception) {
-		return exception.getResponse();
+		Response response = exception.getResponse();
+		if (response.getStatus() < 400) {
+			return response;
+		}
+		JsonObject error = new JsonObject();
+		error.addProperty("error", exception.getMessage());
+		ResponseBuilder builder = Response.status(response.getStatus())
+				.entity(error.toString())
+				.type(MediaType.APPLICATION_JSON_TYPE);
+		String allow = response.getHeaderString(HttpHeaders.ALLOW);
+		if (allow != null) {
+			builder.header(HttpHeaders.ALLOW, allow);
+		}
+		return builder.build();
 	}
 
 }
