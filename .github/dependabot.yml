@@ -8,6 +8,11 @@ updates:
     time: "14:45"
     timezone: Asia/Manila
   open-pull-requests-limit: 10
+  groups:
+    maven-minor-and-patch:
+      update-types:
+      - minor
+      - patch
 - package-ecosystem: "github-actions"
   directory: "/"
   schedule:
@@ -16,3 +21,8 @@ updates:
     time: "14:45"
     timezone: Asia/Manila
   open-pull-requests-limit: 10
+  groups:
+    actions-minor-and-patch:
+      update-types:
+      - minor
+      - patch
