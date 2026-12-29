@@ -20,6 +20,12 @@
 		<property name="appengine.use.EE10" value="true"/>
 	</system-properties>
 
+	<!-- The default heap limit is 80% of the instance's memory (307 of 384 MB), which
+	     leaves too little for the rest of the JVM, so App Engine kills the instance. -->
+	<env-variables>
+		<env-var name="HEAP_SIZE_RATIO" value="50" />
+	</env-variables>
+
 	<ssl-enabled>true</ssl-enabled>
 	
 	<sessions-enabled>false</sessions-enabled>
