@@ -1,4 +1,4 @@
-# Merges one small Dependabot update per run, then deploys it.
+# Merges one Dependabot update per run, then deploys it.
 #
 # This doesn't use GitHub's own auto-merge, because merges made with GITHUB_TOKEN
 # don't trigger the push event that starts deploy-all.yml.
@@ -34,15 +34,14 @@ jobs:
         GH_REPO: ${{ github.repository }}
       run: |
         # Eligible: only changes pom.xml, every commit is a verified Dependabot
-        # commit, every update is minor or patch, and the checks have passed.
+        # commit, and the checks have passed. GitHub Actions updates are left out
+        # because GITHUB_TOKEN can't change workflow files.
         eligible() {
           local pr=$1 sha=$2 view
           gh api "repos/$GH_REPO/pulls/$pr/commits" | jq -e --arg sha "$sha" '
             length > 0 and .[-1].sha == $sha
             and all(.[]; .author.login == "dependabot[bot]" and .commit.verification.verified)
-            and ([.[].commit.message | scan("update-type: *(\\S+)")[0]]
-              | length > 0 and all(.[]; . == "version-update:semver-minor" or . == "version-update:semver-patch"))
-          ' > /dev/null || { echo "#$pr skipped: not a minor or patch Dependabot update"; return 1; }
+          ' > /dev/null || { echo "#$pr skipped: has commits not verified as from Dependabot"; return 1; }
 
           # GitHub works out mergeability on demand, so it can be UNKNOWN at first.
           for _ in 1 2 3 4 5; do
