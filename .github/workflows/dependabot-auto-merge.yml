@@ -63,7 +63,7 @@ jobs:
         while read -r pr sha; do
           [ -n "$pr" ] || continue
           if eligible "$pr" "$sha"; then
-            gh pr merge "$pr" --merge --match-head-commit "$sha"
+            gh pr merge "$pr" --rebase --match-head-commit "$sha"
             echo "Merged #$pr" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "merged=$pr" >> "$GITHUB_OUTPUT"
             exit 0
