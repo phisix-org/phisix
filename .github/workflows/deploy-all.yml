@@ -6,6 +6,13 @@ name: Deploy All Environments
 on:
   push:
     branches: [ "master" ]
+  # Called by dependabot-auto-merge.yml
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch or commit to deploy
+        type: string
+        required: true
 
 # App Engine rejects a deploy while another is in progress for the same version.
 # Run one at a time; if several are waiting, GitHub keeps only the newest.
@@ -22,6 +29,8 @@ jobs:
     
     steps:
     - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.ref || github.sha }}
     - name: Set up JDK 21
       uses: actions/setup-java@v6
       with:

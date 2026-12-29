@@ -1,0 +1,80 @@
+# Merges one small Dependabot update per run, then deploys it.
+#
+# This doesn't use GitHub's own auto-merge, because merges made with GITHUB_TOKEN
+# don't trigger the push event that starts deploy-all.yml.
+name: Auto-merge Dependabot
+
+on:
+  schedule:
+    # 5:30 PM Manila on Friday, Saturday and Sunday, after the 4:00 PM archive
+    - cron: '30 9 * * 5,6,0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-auto-merge
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+    - name: Merge the oldest eligible update
+      id: merge
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        # Eligible: only changes pom.xml, every commit is a verified Dependabot
+        # commit, every update is minor or patch, and the checks have passed.
+        eligible() {
+          local pr=$1 sha=$2 view
+          gh api "repos/$GH_REPO/pulls/$pr/commits" | jq -e --arg sha "$sha" '
+            length > 0 and .[-1].sha == $sha
+            and all(.[]; .author.login == "dependabot[bot]" and .commit.verification.verified)
+            and ([.[].commit.message | scan("update-type: *(\\S+)")[0]]
+              | length > 0 and all(.[]; . == "version-update:semver-minor" or . == "version-update:semver-patch"))
+          ' > /dev/null || { echo "#$pr skipped: not a minor or patch Dependabot update"; return 1; }
+
+          # GitHub works out mergeability on demand, so it can be UNKNOWN at first.
+          for _ in 1 2 3 4 5; do
+            view=$(gh pr view "$pr" --json files,mergeable,statusCheckRollup)
+            [ "$(jq -r .mergeable <<< "$view")" = UNKNOWN ] || break
+            sleep 5
+          done
+          jq -e '
+            [.files[].path] == ["pom.xml"]
+            and .mergeable == "MERGEABLE"
+            and ([.statusCheckRollup[] | select(.name == "verify" or .name == "dependency-review")]
+              | (map(.name) | unique | length) == 2 and all(.[]; .conclusion == "SUCCESS"))
+          ' <<< "$view" > /dev/null || { echo "#$pr skipped: conflict, unfinished or failed check, or changes more than pom.xml"; return 1; }
+        }
+
+        prs=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=master&sort=created&direction=asc&per_page=100" \
+          --jq '.[] | select(.user.login == "dependabot[bot]" and (.draft | not)) | "\(.number) \(.head.sha)"')
+        while read -r pr sha; do
+          [ -n "$pr" ] || continue
+          if eligible "$pr" "$sha"; then
+            gh pr merge "$pr" --merge --match-head-commit "$sha"
+            echo "Merged #$pr" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "merged=$pr" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+        done <<< "$prs"
+        echo "Nothing to merge" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: merge
+    if: needs.merge.outputs.merged != ''
+    uses: ./.github/workflows/deploy-all.yml
+    with:
+      ref: master
+    secrets: inherit
