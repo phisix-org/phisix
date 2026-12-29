@@ -4,6 +4,9 @@
 name: Java CI with Maven
 
 on:
+  # Uploads coverage for master, since merging creates a new commit
+  push:
+    branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
 
