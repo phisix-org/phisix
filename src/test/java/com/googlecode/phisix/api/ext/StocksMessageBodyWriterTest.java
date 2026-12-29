@@ -20,8 +20,15 @@ import static org.junit.Assert.*;
 import java.io.ByteArrayOutputStream;
 import java.lang.annotation.Annotation;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.List;
 import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.ext.MessageBodyWriter;
@@ -209,5 +216,31 @@ public class StocksMessageBodyWriterTest {
 		stock.setVolume(volume);
 		return stock;
 	}
-}
 
+	@Test
+	public void writeToShouldKeepDatesApartAcrossThreads() throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(8);
+		try {
+			List<Future<Void>> results = new ArrayList<>();
+			for (int thread = 0; thread < 8; thread++) {
+				LocalDate date = LocalDate.of(2024, 1 + thread, 1 + thread);
+				results.add(executor.submit(() -> {
+					Stocks stocks = new Stocks();
+					stocks.setAsOf(GregorianCalendar.from(date.atStartOfDay(ASIA_MANILA.toZoneId())));
+					for (int i = 0; i < 2000; i++) {
+						ByteArrayOutputStream out = new ByteArrayOutputStream();
+						writer.writeTo(stocks, Stocks.class, null, null, MediaType.APPLICATION_JSON_TYPE, null, out);
+						assertEquals("{\"stocks\":[],\"as_of\":\"" + date + "T00:00:00+08:00\"}", out.toString("UTF-8"));
+					}
+					return null;
+				}));
+			}
+			for (Future<Void> result : results) {
+				result.get();
+			}
+		} finally {
+			executor.shutdownNow();
+		}
+	}
+
+}

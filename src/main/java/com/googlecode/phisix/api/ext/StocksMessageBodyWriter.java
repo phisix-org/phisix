@@ -21,9 +21,9 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Type;
-import java.text.SimpleDateFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
-import java.util.TimeZone;
 
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.WebApplicationException;
@@ -50,13 +50,11 @@ import com.googlecode.phisix.api.model.Stocks;
 @Produces(MediaType.APPLICATION_JSON)
 public class StocksMessageBodyWriter implements MessageBodyWriter<Stocks> {
 
-	private static final TimeZone ASIA_MANILA = TimeZone.getTimeZone("Asia/Manila");
+	// Shared by all requests, so it must be thread-safe, which SimpleDateFormat isn't.
 	// Use XXX for timezone offset with colon: +08:00 instead of +08
-	private static final SimpleDateFormat ISO_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX");
-	
-	static {
-		ISO_DATE_FORMAT.setTimeZone(ASIA_MANILA);
-	}
+	private static final DateTimeFormatter ISO_DATE_FORMAT = DateTimeFormatter
+			.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
+			.withZone(ZoneId.of("Asia/Manila"));
 
 	private final Gson gson;
 
@@ -109,7 +107,7 @@ public class StocksMessageBodyWriter implements MessageBodyWriter<Stocks> {
 			// Serialize asOf Calendar as ISO 8601 string with field name "as_of"
 			Calendar asOf = stocks.getAsOf();
 			if (asOf != null) {
-				String isoDateString = ISO_DATE_FORMAT.format(asOf.getTime());
+				String isoDateString = ISO_DATE_FORMAT.format(asOf.toInstant());
 				jsonObject.addProperty("as_of", isoDateString);
 			}
 			
