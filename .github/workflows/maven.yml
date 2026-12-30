@@ -10,6 +10,9 @@ on:
   pull_request:
     branches: [ "master" ]
 
+permissions:
+  contents: read
+
 jobs:
   verify:
 
@@ -26,7 +29,7 @@ jobs:
     - name: Build with Maven
       run: mvn -B clean org.jacoco:jacoco-maven-plugin:prepare-agent verify appengine:stage --file pom.xml
     - name: Run Codacy Coverage Reporter
-      uses: codacy/codacy-coverage-reporter-action@v1.3.0
+      uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
       with:
         project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
         coverage-reports: 'target/site/jacoco/jacoco.xml'
