@@ -23,7 +23,7 @@
 	<!-- The default heap limit is 80% of the instance's memory (307 of 384 MB), which
 	     leaves too little for the rest of the JVM, so App Engine kills the instance. -->
 	<env-variables>
-		<env-var name="HEAP_SIZE_RATIO" value="50" />
+		<env-var name="HEAP_SIZE_RATIO" value="35" />
 	</env-variables>
 
 	<ssl-enabled>true</ssl-enabled>
