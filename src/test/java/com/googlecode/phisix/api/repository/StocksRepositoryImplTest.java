@@ -22,6 +22,8 @@ import java.math.BigDecimal;
 import java.util.Date;
 import java.util.GregorianCalendar;
 
+import jakarta.ws.rs.ServiceUnavailableException;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -49,6 +51,7 @@ public class StocksRepositoryImplTest {
 	private final LocalServiceTestHelper helper = new LocalServiceTestHelper(
 			new LocalDatastoreServiceTestConfig().setDefaultHighRepJobPolicyUnappliedJobPercentage(20), 
 			new LocalMemcacheServiceTestConfig());
+	private long now = System.currentTimeMillis();
 	private DatastoreService datastore;
 	private StocksRepository stocksRepository;
 	
@@ -60,6 +63,7 @@ public class StocksRepositoryImplTest {
 	
 	@Before
 	public void setUp() {
+		helper.setClock(() -> now);
 		helper.setUp();
 		datastore = DatastoreServiceFactory.getDatastoreService();
 		stocksRepository = new StocksRepositoryImpl(pseClient, phisixClient);
@@ -83,6 +87,51 @@ public class StocksRepositoryImplTest {
 		verify(pseClient).getSecuritiesAndIndicesForPublic();
 	}
 	
+	@Test
+	public void findAllServesOlderPricesWhilePseIsUnavailable() {
+		Stocks older = stocksOf("BDO");
+		Stocks newer = stocksOf("SM");
+		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(older, null, newer);
+		stocksRepository.findAll();
+
+		now += 61_000;
+		assertEquals(older, stocksRepository.findAll());
+		assertEquals("the next request should try PSE again", newer, stocksRepository.findAll());
+		verify(pseClient, times(3)).getSecuritiesAndIndicesForPublic();
+	}
+
+	@Test
+	public void findAllFailsWhenOlderPricesExpire() {
+		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(stocksOf("BDO"), (Stocks) null);
+		stocksRepository.findAll();
+
+		now += 301_000;
+		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.findAll());
+	}
+
+	@Test
+	public void findAllFailsWithoutOlderPrices() {
+		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.findAll());
+	}
+
+	@Test
+	public void fetchAllIgnoresCachedPrices() {
+		Stocks newer = stocksOf("SM");
+		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(stocksOf("BDO"), newer, null);
+		stocksRepository.findAll();
+
+		assertEquals(newer, stocksRepository.fetchAll());
+		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.fetchAll());
+	}
+
+	private static Stocks stocksOf(String symbol) {
+		Stock stock = new Stock();
+		stock.setSymbol(symbol);
+		Stocks stocks = new Stocks();
+		stocks.getStocks().add(stock);
+		return stocks;
+	}
+
 	@Test
 	public void findBySymbol() {
 		String securityOrCompany = "{\"count\":1,\"totalCount\":11,\"records\":[{\"securityStatus\":\"O\",\"listedCompany_companyId\":\"599\",\"symbol\":\"SM\",\"listedCompany_companyName\":\"SM Investments Corporation\",\"securityId\":\"520\",\"securityName\":\"SM INVESTMENTS CORPORATION\"}]}";

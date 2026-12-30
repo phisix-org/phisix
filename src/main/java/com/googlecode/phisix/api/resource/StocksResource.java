@@ -144,7 +144,9 @@ public class StocksResource {
 		if (isCron) {
 			QueueFactory.getDefaultQueue().add(withUrl("/stocks/archive"));
 		} else {
-			stocksRepository.save(getAllStocks());
+			// Cached prices could be from before the market closed. If PSE can't be
+			// reached, this fails and the task queue tries again.
+			stocksRepository.save(stocksRepository.fetchAll());
 		}
 	}
 }
