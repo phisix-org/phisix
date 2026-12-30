@@ -115,13 +115,12 @@ public class StocksRepositoryImplTest {
 	}
 
 	@Test
-	public void fetchAllIgnoresCachedPrices() {
-		Stocks newer = stocksOf("SM");
-		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(stocksOf("BDO"), newer, null);
-		stocksRepository.findAll();
+	public void fetchClosingPricesFailsUntilTheyAreAvailable() {
+		Stocks closing = stocksOf("SM");
+		when(pseClient.getClosingPrices()).thenReturn(null, closing);
 
-		assertEquals(newer, stocksRepository.fetchAll());
-		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.fetchAll());
+		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.fetchClosingPrices());
+		assertSame(closing, stocksRepository.fetchClosingPrices());
 	}
 
 	private static Stocks stocksOf(String symbol) {

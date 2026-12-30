@@ -33,9 +33,9 @@ public interface StocksRepository {
 	Stocks findAll();
 
 	/**
-	 * @return prices fetched from PSE now, never from the cache
+	 * @return final prices of the last trading day, fetched from PSE now
 	 */
-	Stocks fetchAll();
+	Stocks fetchClosingPrices();
 
 	String findBySymbol(String symbol);
 	

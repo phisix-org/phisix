@@ -55,15 +55,37 @@ public class PseFramesClient implements PseClient {
 
 	@Override
 	public Stocks getSecuritiesAndIndicesForPublic() {
+		Document doc = fetch();
+		return doc == null ? null : parse(doc);
+	}
+
+	@Override
+	public Stocks getClosingPrices() {
+		Document doc = fetch();
+		return doc == null ? null : parseClosingPrices(doc);
+	}
+
+	private Document fetch() {
 		try {
-			Document doc = Jsoup.connect("https://frames.pse.com.ph").get();
-			return parse(doc);
+			return Jsoup.connect("https://frames.pse.com.ph").get();
 		} catch (IOException e) {
-			if (LOGGER.isErrorEnabled()) {
-				LOGGER.error(e.getMessage(), e);
-			}
+			LOGGER.error(e.getMessage(), e);
+			return null;
 		}
-		return null;
+	}
+
+	/**
+	 * The page can be stuck on a copy from earlier in the day, which still says
+	 * the market is open.
+	 */
+	Stocks parseClosingPrices(Document doc) {
+		String status = doc.select("#market-status").text();
+		if (!"Market Closed".equalsIgnoreCase(status)) {
+			LOGGER.warn("Not closing prices: {}, {}", status, doc.select("#market-status + .date-col").text());
+			return null;
+		}
+		Stocks stocks = parse(doc);
+		return stocks == null || stocks.getAsOf() == null ? null : stocks;
 	}
 
 	Stocks parse(Document doc) {

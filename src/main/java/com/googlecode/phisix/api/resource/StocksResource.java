@@ -18,6 +18,9 @@ package com.googlecode.phisix.api.resource;
 import static com.google.appengine.api.taskqueue.TaskOptions.Builder.*;
 
 import java.text.ParseException;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.TimeZone;
@@ -35,6 +38,7 @@ import org.apache.commons.lang3.time.DateParser;
 import org.apache.commons.lang3.time.FastDateFormat;
 
 import com.google.appengine.api.taskqueue.QueueFactory;
+import com.google.appengine.api.taskqueue.RetryOptions;
 import com.googlecode.phisix.api.model.Stock;
 import com.googlecode.phisix.api.model.Stocks;
 import com.googlecode.phisix.api.repository.StocksRepository;
@@ -57,6 +61,7 @@ import com.googlecode.phisix.api.repository.StocksRepositoryImpl;
 @Path(value = "/stocks")
 public class StocksResource {
 
+	private static final ZoneId ASIA_MANILA = ZoneId.of("Asia/Manila");
 	private static final DateParser dateParser = FastDateFormat.getInstance("yyyy-MM-dd", TimeZone.getTimeZone("GMT+8"));
 	private final StocksRepository stocksRepository;
 
@@ -142,11 +147,22 @@ public class StocksResource {
 			@HeaderParam(value = "X-AppEngine-Cron") 
 			@DefaultValue(value = "false") boolean isCron) {
 		if (isCron) {
-			QueueFactory.getDefaultQueue().add(withUrl("/stocks/archive"));
+			QueueFactory.getDefaultQueue().add(withUrl("/stocks/archive")
+					.retryOptions(archiveRetries(ZonedDateTime.now(ASIA_MANILA))));
 		} else {
-			// Cached prices could be from before the market closed. If PSE can't be
-			// reached, this fails and the task queue tries again.
-			stocksRepository.save(stocksRepository.fetchAll());
+			// If closing prices aren't available yet, this fails and the task queue tries again
+			stocksRepository.save(stocksRepository.fetchClosingPrices());
 		}
+	}
+
+	/**
+	 * Waits 1, 2, 4, 8, 16 and 32 minutes, then an hour each time, until midnight in Manila
+	 */
+	static RetryOptions archiveRetries(ZonedDateTime now) {
+		ZonedDateTime midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.getZone());
+		return RetryOptions.Builder.withMinBackoffSeconds(60)
+				.maxBackoffSeconds(3600)
+				.maxDoublings(6)
+				.taskAgeLimitSeconds(Duration.between(now, midnight).toSeconds());
 	}
 }

@@ -21,6 +21,7 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -73,11 +74,26 @@ public class PseFramesClientTest {
 		assertNull(parse("As of Foo 23, 2025").getAsOf());
 	}
 
+	@Test
+	public void closingPricesNeedAClosedMarketAndADate() {
+		Stocks actual = pseClient.parseClosingPrices(page("Market Closed", "As of December 29, 2026 | 03:00:00 PM"));
+		assertEquals("BDO", actual.getStocks().get(0).getSymbol());
+		assertNotNull(actual.getAsOf());
+
+		assertNull(pseClient.parseClosingPrices(page("Market Open", "As of December 29, 2026 | 11:50:49 AM")));
+		assertNull(pseClient.parseClosingPrices(page("", "As of December 29, 2026 | 03:00:00 PM")));
+		assertNull(pseClient.parseClosingPrices(page("Market Closed", "")));
+	}
+
 	private Stocks parse(String asOf) {
+		return pseClient.parse(page("Market Closed", asOf));
+	}
+
+	private static Document page(String status, String asOf) {
 		String json = "[{'StockName':'BDO Unibank, Inc.','StockSymbol':'BDO','Volume':10,'Price':'121.50','PercentChange':'0.05'}]"
 				.replace("'", "&quot;");
-		return pseClient.parse(Jsoup.parse("<input id=\"JsonId\" value=\"" + json + "\">"
-				+ "<div id=\"market-status\">Market Closed</div>"
-				+ "<div class=\"date-col\">" + asOf + "</div>"));
+		return Jsoup.parse("<input id=\"JsonId\" value=\"" + json + "\">"
+				+ "<div id=\"market-status\">" + status + "</div>"
+				+ "<div class=\"date-col\">" + asOf + "</div>");
 	}
 }
