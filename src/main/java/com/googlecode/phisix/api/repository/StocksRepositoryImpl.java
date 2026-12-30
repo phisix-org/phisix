@@ -24,6 +24,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.client.Client;
 
 import org.jboss.resteasy.client.jaxrs.ResteasyClientBuilder;
@@ -59,6 +60,10 @@ import com.googlecode.phisix.api.model.Stocks;
 public class StocksRepositoryImpl implements StocksRepository {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(StocksRepositoryImpl.class);
+	private static final String CACHE_KEY = "ALL";
+	private static final String FAILOVER_CACHE_KEY = "ALL_FAILOVER";
+	private static final int CACHE_SECONDS = 60;
+	private static final int FAILOVER_CACHE_SECONDS = 5 * 60;
 	private final PseClient pseClient;
 	private final PhisixClient phisixClient;
 	private final Pattern pattern = Pattern.compile("\"listedCompany_companyId\":\"(\\d+)\".*\"securityId\":\"(\\d+)\"");
@@ -83,11 +88,30 @@ public class StocksRepositoryImpl implements StocksRepository {
 	
 	@Override
 	public Stocks findAll() {
-		Stocks stocks = (Stocks) memcache.get("ALL");
-		if (stocks == null) {
-			stocks = pseClient.getSecuritiesAndIndicesForPublic();
-			memcache.put("ALL", stocks, Expiration.byDeltaSeconds(60));
+		Stocks stocks = (Stocks) memcache.get(CACHE_KEY);
+		if (stocks != null) {
+			return stocks;
 		}
+		try {
+			return fetchAll();
+		} catch (ServiceUnavailableException e) {
+			// Not copied to the main cache, so the next request tries PSE again
+			stocks = (Stocks) memcache.get(FAILOVER_CACHE_KEY);
+			if (stocks == null) {
+				throw e;
+			}
+			return stocks;
+		}
+	}
+
+	@Override
+	public Stocks fetchAll() {
+		Stocks stocks = pseClient.getSecuritiesAndIndicesForPublic();
+		if (stocks == null) {
+			throw new ServiceUnavailableException("PSE prices are temporarily unavailable");
+		}
+		memcache.put(CACHE_KEY, stocks, Expiration.byDeltaSeconds(CACHE_SECONDS));
+		memcache.put(FAILOVER_CACHE_KEY, stocks, Expiration.byDeltaSeconds(FAILOVER_CACHE_SECONDS));
 		return stocks;
 	}
 	

@@ -27,7 +27,15 @@ import com.googlecode.phisix.api.model.Stocks;
  */
 public interface StocksRepository {
 
+	/**
+	 * @return current prices, or slightly older ones if PSE can't be reached
+	 */
 	Stocks findAll();
+
+	/**
+	 * @return prices fetched from PSE now, never from the cache
+	 */
+	Stocks fetchAll();
 
 	String findBySymbol(String symbol);
 	

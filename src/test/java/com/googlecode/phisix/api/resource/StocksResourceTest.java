@@ -26,6 +26,7 @@ import java.util.TimeZone;
 
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.ServiceUnavailableException;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -122,6 +123,21 @@ public class StocksResourceTest {
 	public void getStockByString() {
 		stocksResource.getStockByDate("a", "2013-09-03", null);
 		verify(stocksRepository).findBySymbolAndTradingDate("a", "2013-09-03");
+	}
+
+	@Test
+	public void archiveSavesFreshPrices() {
+		Stocks fresh = new Stocks();
+		when(stocksRepository.fetchAll()).thenReturn(fresh);
+		stocksResource.archive(false);
+		verify(stocksRepository).save(same(fresh));
+	}
+
+	@Test
+	public void archiveSavesNothingWhenPseIsUnavailable() {
+		when(stocksRepository.fetchAll()).thenThrow(new ServiceUnavailableException());
+		assertThrows(ServiceUnavailableException.class, () -> stocksResource.archive(false));
+		verify(stocksRepository, never()).save(any());
 	}
 
 }
