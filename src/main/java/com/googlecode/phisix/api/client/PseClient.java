@@ -33,6 +33,11 @@ public interface PseClient {
 
 	Stocks getSecuritiesAndIndicesForPublic();
 
+	/**
+	 * @return final prices of the last trading day, or null if they aren't available yet
+	 */
+	Stocks getClosingPrices();
+
 	@POST
 	@Path("home.html")
 	@Consumes(MediaType.APPLICATION_FORM_URLENCODED)

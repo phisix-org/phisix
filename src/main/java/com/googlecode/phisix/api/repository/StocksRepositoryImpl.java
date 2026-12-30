@@ -105,7 +105,15 @@ public class StocksRepositoryImpl implements StocksRepository {
 	}
 
 	@Override
-	public Stocks fetchAll() {
+	public Stocks fetchClosingPrices() {
+		Stocks stocks = pseClient.getClosingPrices();
+		if (stocks == null) {
+			throw new ServiceUnavailableException("PSE closing prices aren't available yet");
+		}
+		return stocks;
+	}
+
+	private Stocks fetchAll() {
 		Stocks stocks = pseClient.getSecuritiesAndIndicesForPublic();
 		if (stocks == null) {
 			throw new ServiceUnavailableException("PSE prices are temporarily unavailable");

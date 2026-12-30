@@ -19,6 +19,7 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
@@ -34,6 +35,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import com.google.appengine.api.taskqueue.RetryOptions;
 import com.googlecode.phisix.api.model.Price;
 import com.googlecode.phisix.api.model.Stock;
 import com.googlecode.phisix.api.model.Stocks;
@@ -126,18 +128,25 @@ public class StocksResourceTest {
 	}
 
 	@Test
-	public void archiveSavesFreshPrices() {
-		Stocks fresh = new Stocks();
-		when(stocksRepository.fetchAll()).thenReturn(fresh);
+	public void archiveSavesClosingPrices() {
+		Stocks closing = new Stocks();
+		when(stocksRepository.fetchClosingPrices()).thenReturn(closing);
 		stocksResource.archive(false);
-		verify(stocksRepository).save(same(fresh));
+		verify(stocksRepository).save(same(closing));
 	}
 
 	@Test
-	public void archiveSavesNothingWhenPseIsUnavailable() {
-		when(stocksRepository.fetchAll()).thenThrow(new ServiceUnavailableException());
+	public void archiveFailsWithoutClosingPrices() {
+		when(stocksRepository.fetchClosingPrices()).thenThrow(new ServiceUnavailableException());
 		assertThrows(ServiceUnavailableException.class, () -> stocksResource.archive(false));
 		verify(stocksRepository, never()).save(any());
+	}
+
+	@Test
+	public void archiveRetriesUntilMidnight() {
+		RetryOptions expected = RetryOptions.Builder.withMinBackoffSeconds(60).maxBackoffSeconds(3600)
+				.maxDoublings(6).taskAgeLimitSeconds(8 * 60 * 60);
+		assertEquals(expected, StocksResource.archiveRetries(ZonedDateTime.parse("2026-12-31T16:00:00+08:00[Asia/Manila]")));
 	}
 
 }
