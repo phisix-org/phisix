@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -45,8 +46,9 @@ public class PseFramesClient implements PseClient {
 
 	private final static Logger LOGGER = LoggerFactory.getLogger(PseFramesClient.class);
 	private static final ZoneId ASIA_MANILA = ZoneId.of("Asia/Manila");
-	private static final Pattern AS_OF_PATTERN = Pattern.compile("As of (\\p{Alpha}+ \\d{1,2}, \\d{4})");
-	private static final DateTimeFormatter AS_OF_FORMAT = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH);
+	private static final Pattern AS_OF_PATTERN = Pattern.compile("As of (\\p{Alpha}+ \\d{1,2}, \\d{4})(?:\\s*\\|\\s*((?:0?[1-9]|1[0-2]):[0-5]\\d:[0-5]\\d [AP]M))?");
+	private static final DateTimeFormatter AS_OF_DATE_FORMAT = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH);
+	private static final DateTimeFormatter AS_OF_TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.ENGLISH);
 	private final Parser<Reader,Stocks> parser;
 	
 	public PseFramesClient() {
@@ -99,18 +101,21 @@ public class PseFramesClient implements PseClient {
 	}
 
 	/**
-	 * Reads the trading date shown next to the market status. On weekends and
-	 * holidays this is the last trading day, not today.
+	 * Reads the trading date and time shown next to the market status. On weekends
+	 * and holidays this is the last trading day, not today.
 	 * 
-	 * @return midnight in Manila of the trading date, or null if it can't be read
+	 * @return the date and time in Manila, at midnight if the page shows no time,
+	 *         or null if it can't be read
 	 */
 	private Calendar parseAsOf(Document doc) {
 		String text = doc.select("#market-status + .date-col").text();
 		Matcher matcher = AS_OF_PATTERN.matcher(text);
 		if (matcher.find()) {
 			try {
-				LocalDate date = LocalDate.parse(matcher.group(1), AS_OF_FORMAT);
-				return GregorianCalendar.from(date.atStartOfDay(ASIA_MANILA));
+				LocalDate date = LocalDate.parse(matcher.group(1), AS_OF_DATE_FORMAT);
+				LocalTime time = matcher.group(2) == null ? LocalTime.MIDNIGHT
+						: LocalTime.parse(matcher.group(2), AS_OF_TIME_FORMAT);
+				return GregorianCalendar.from(date.atTime(time).atZone(ASIA_MANILA));
 			} catch (DateTimeParseException e) {
 				LOGGER.error("Invalid trading date: {}", text, e);
 				return null;
