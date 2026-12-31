@@ -108,10 +108,14 @@ public class StocksRepositoryImplTest {
 
 	@Test
 	public void findAllFailsWhenOlderPricesExpire() {
-		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(stocksOf("BDO"), (Stocks) null);
+		Stocks older = stocksOf("BDO");
+		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(older, (Stocks) null);
 		stocksRepository.findAll();
 
-		now += 301_000;
+		now += 14 * 60_000;
+		assertEquals("should last 15 minutes", older, stocksRepository.findAll());
+
+		now += 61_000;
 		assertThrows(ServiceUnavailableException.class, () -> stocksRepository.findAll());
 	}
 
