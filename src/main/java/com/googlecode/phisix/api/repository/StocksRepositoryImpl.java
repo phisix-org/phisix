@@ -63,7 +63,7 @@ public class StocksRepositoryImpl implements StocksRepository {
 	private static final String CACHE_KEY = "ALL";
 	private static final String FAILOVER_CACHE_KEY = "ALL_FAILOVER";
 	private static final int CACHE_SECONDS = 60;
-	private static final int FAILOVER_CACHE_SECONDS = 5 * 60;
+	private static final int FAILOVER_CACHE_SECONDS = 15 * 60;
 	private final PseClient pseClient;
 	private final PhisixClient phisixClient;
 	private final Pattern pattern = Pattern.compile("\"listedCompany_companyId\":\"(\\d+)\".*\"securityId\":\"(\\d+)\"");
