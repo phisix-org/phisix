@@ -19,10 +19,13 @@ import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.GregorianCalendar;
 
 import jakarta.ws.rs.ServiceUnavailableException;
+import jakarta.xml.bind.DateAdapter;
 
 import org.junit.After;
 import org.junit.Before;
@@ -90,12 +93,15 @@ public class StocksRepositoryImplTest {
 	@Test
 	public void findAllServesOlderPricesWhilePseIsUnavailable() {
 		Stocks older = stocksOf("BDO");
+		older.setAsOf(DateAdapter.parseDateTime("2026-12-29T11:50:49+08:00"));
 		Stocks newer = stocksOf("SM");
 		when(pseClient.getSecuritiesAndIndicesForPublic()).thenReturn(older, null, newer);
 		stocksRepository.findAll();
 
 		now += 61_000;
-		assertEquals(older, stocksRepository.findAll());
+		Stocks actual = stocksRepository.findAll();
+		assertEquals(older, actual);
+		assertEquals("2026-12-29T11:50:49+08:00", DateAdapter.printDateTime(actual.getAsOf()));
 		assertEquals("the next request should try PSE again", newer, stocksRepository.findAll());
 		verify(pseClient, times(3)).getSecuritiesAndIndicesForPublic();
 	}
@@ -231,6 +237,20 @@ public class StocksRepositoryImplTest {
 		datastore.get(KeyFactory.createKey("Stock", "COL"));
 		datastore.get(KeyFactory.createKey("Stock", "TEL"));
 		datastore.get(KeyFactory.createKey("Stock", "SMPH"));
+	}
+
+	@Test
+	public void saveUsesMidnightInManilaAsTheHistoryId() throws Exception {
+		Stocks stocks = stocksOf("BDO");
+		stocks.setAsOf(GregorianCalendar.from(ZonedDateTime.parse("2026-12-29T15:00:00+08:00[Asia/Manila]")));
+		Price price = new Price();
+		price.setAmount(new BigDecimal("124"));
+		stocks.getStocks().get(0).setPrice(price);
+
+		stocksRepository.save(stocks);
+
+		long midnight = Instant.parse("2026-12-28T16:00:00Z").toEpochMilli();
+		datastore.get(KeyFactory.createKey(KeyFactory.createKey("Stock", "BDO"), "History", midnight));
 	}
 
 	@Test

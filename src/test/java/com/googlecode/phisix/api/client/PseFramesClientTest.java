@@ -20,6 +20,8 @@ import static org.junit.Assert.*;
 import java.util.Calendar;
 import java.util.TimeZone;
 
+import jakarta.xml.bind.DateAdapter;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.Before;
@@ -48,15 +50,28 @@ public class PseFramesClientTest {
 	}
 
 	@Test
-	public void parseUsesTradingDateFromPage() {
+	public void parseUsesTradingDateAndTimeFromPage() {
 		Stocks actual = parse("As of December 23, 2025 | 03:00:00 PM");
 
 		assertEquals(1, actual.getStocks().size());
 		assertEquals("BDO", actual.getStocks().get(0).getSymbol());
 		Calendar expected = Calendar.getInstance(TimeZone.getTimeZone("Asia/Manila"));
 		expected.clear();
-		expected.set(2025, Calendar.DECEMBER, 23);
+		expected.set(2025, Calendar.DECEMBER, 23, 15, 0, 0);
 		assertEquals(expected.getTimeInMillis(), actual.getAsOf().getTimeInMillis());
+	}
+
+	@Test
+	public void parseReadsTimesAndFallsBackToMidnight() {
+		assertEquals("2026-12-29T11:50:49+08:00", asOf("As of December 29, 2026 | 11:50:49 AM"));
+		assertEquals("2026-12-29T12:05:00+08:00", asOf("As of December 29, 2026 | 12:05:00 PM"));
+		assertEquals("2026-12-29T09:30:00+08:00", asOf("As of December 29, 2026 | 9:30:00 AM"));
+		assertEquals("2026-12-29T00:00:00+08:00", asOf("As of December 29, 2026"));
+		assertEquals("2026-12-29T00:00:00+08:00", asOf("As of December 29, 2026 | 13:75:00 PM"));
+	}
+
+	private String asOf(String text) {
+		return DateAdapter.printDateTime(parse(text).getAsOf());
 	}
 
 	@Test
