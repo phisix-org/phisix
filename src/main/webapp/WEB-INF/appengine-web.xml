@@ -24,6 +24,8 @@
 	     leaves too little for the rest of the JVM, so App Engine kills the instance. -->
 	<env-variables>
 		<env-var name="HEAP_SIZE_RATIO" value="35" />
+		<!-- Fewer native memory pools, so less freed memory stays with the process -->
+		<env-var name="MALLOC_ARENA_MAX" value="2" />
 	</env-variables>
 
 	<ssl-enabled>true</ssl-enabled>
