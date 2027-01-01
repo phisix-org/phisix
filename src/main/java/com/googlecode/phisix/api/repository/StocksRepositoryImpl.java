@@ -20,16 +20,13 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.TimeZone;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.ServiceUnavailableException;
-import jakarta.ws.rs.client.Client;
 
-import org.jboss.resteasy.client.jaxrs.ResteasyClientBuilder;
-import org.jboss.resteasy.client.jaxrs.ResteasyWebTarget;
-import org.jboss.resteasy.client.jaxrs.engines.URLConnectionEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,9 +42,9 @@ import com.google.appengine.api.memcache.Expiration;
 import com.google.appengine.api.memcache.MemcacheService;
 import com.google.appengine.api.memcache.MemcacheServiceFactory;
 import com.googlecode.phisix.api.client.PhisixClient;
+import com.googlecode.phisix.api.client.PhisixClientFactory;
 import com.googlecode.phisix.api.client.PseClient;
 import com.googlecode.phisix.api.client.PseFramesClient;
-import com.googlecode.phisix.api.ext.StocksProvider;
 import com.googlecode.phisix.api.model.Price;
 import com.googlecode.phisix.api.model.Stock;
 import com.googlecode.phisix.api.model.Stocks;
@@ -65,25 +62,20 @@ public class StocksRepositoryImpl implements StocksRepository {
 	private static final int CACHE_SECONDS = 60;
 	private static final int FAILOVER_CACHE_SECONDS = 15 * 60;
 	private final PseClient pseClient;
-	private final PhisixClient phisixClient;
+	// Created only when used, since App Engine requests never need it
+	private final Supplier<PhisixClient> phisixClient;
 	private final Pattern pattern = Pattern.compile("\"listedCompany_companyId\":\"(\\d+)\".*\"securityId\":\"(\\d+)\"");
 	private final DatastoreService datastore = DatastoreServiceFactory.getDatastoreService();
 	private final MemcacheService memcache = MemcacheServiceFactory.getMemcacheService();
 	
 	public StocksRepositoryImpl() {
 		this.pseClient = new PseFramesClient();
-
-		Client client = ((ResteasyClientBuilder) ResteasyClientBuilder.newBuilder())
-				.httpEngine(new URLConnectionEngine())
-				.register(StocksProvider.class)
-				.build();
-		ResteasyWebTarget target = (ResteasyWebTarget) client.target("https://phisix-api2.appspot.com");
-		this.phisixClient = target.proxy(PhisixClient.class);
+		this.phisixClient = PhisixClientFactory::create;
 	}
 	
 	public StocksRepositoryImpl(PseClient pseClient, PhisixClient phisixClient) {
 		this.pseClient = pseClient;
-		this.phisixClient = phisixClient;
+		this.phisixClient = () -> phisixClient;
 	}
 	
 	@Override
@@ -182,7 +174,7 @@ public class StocksRepositoryImpl implements StocksRepository {
 	
 	@Override
 	public Stocks findBySymbolAndTradingDate(String symbol, String tradingDate) {
-		return phisixClient.getStockByDate(symbol, tradingDate);
+		return phisixClient.get().getStockByDate(symbol, tradingDate);
 	}
 	
 	@Override

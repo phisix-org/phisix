@@ -23,16 +23,10 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
-import jakarta.ws.rs.client.Client;
-
-import org.jboss.resteasy.client.jaxrs.ResteasyClientBuilder;
-import org.jboss.resteasy.client.jaxrs.ResteasyWebTarget;
-import org.jboss.resteasy.client.jaxrs.engines.URLConnectionEngine;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import com.googlecode.phisix.api.ext.StocksProvider;
 import com.googlecode.phisix.api.model.Stock;
 import com.googlecode.phisix.api.model.Stocks;
 import com.sun.net.httpserver.HttpServer;
@@ -65,13 +59,8 @@ public class PhisixClientTest {
 
 	@Test
 	public void getStockByDate() {
-		Client client = ((ResteasyClientBuilder) ResteasyClientBuilder.newBuilder())
-				.httpEngine(new URLConnectionEngine())
-				.register(StocksProvider.class)
-				.build();
-		ResteasyWebTarget target = (ResteasyWebTarget) client.target(
+		PhisixClient phisixClient = PhisixClientFactory.create(
 				"http://" + server.getAddress().getHostString() + ":" + server.getAddress().getPort());
-		PhisixClient phisixClient = target.proxy(PhisixClient.class);
 
 		Stocks actual = phisixClient.getStockByDate("SM", "2024-07-10");
 
@@ -80,5 +69,12 @@ public class PhisixClientTest {
 		assertEquals("SM", stock.getSymbol());
 		assertEquals(new BigDecimal("846.50"), stock.getPrice().getAmount());
 		assertEquals(211060, stock.getVolume());
+	}
+
+	@Test
+	public void usesApi2UnlessAnotherUrlIsSet() {
+		assertEquals("https://phisix-api2.appspot.com", PhisixClientFactory.urlOrDefault(null));
+		assertEquals("https://phisix-api2.appspot.com", PhisixClientFactory.urlOrDefault(" "));
+		assertEquals("https://example.com", PhisixClientFactory.urlOrDefault(" https://example.com "));
 	}
 }

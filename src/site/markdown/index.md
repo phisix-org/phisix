@@ -77,6 +77,8 @@ Simple PSEi (formerly known as PHISIX) RESTful API hosted on Google AppEngine
 - **Specific stock**: `http://localhost:8080/stocks/BDO.json`
 - **Historical data**: `http://localhost:8080/stocks/BDO.2024-01-15.json`
 
+Outside App Engine, historical data comes from `https://phisix-api2.appspot.com`. To get it from another server, such as your own App Engine deployment, set the `PHISIX_HISTORY_URL` environment variable to its address before starting the app.
+
 ### Deployment to Google App Engine
 
 #### Prerequisites for Deployment
